@@ -80,10 +80,10 @@ export default function ImportarUsuarios() {
       const filasDeContenido = arrayData.slice(1); // Omitir primera fila (cabeceras)
 
       const filasMapeadas = filasDeContenido.map((fila, index) => {
-        const txtRol = strNormalize(fila[5]);
-        const txtFac = strNormalize(fila[6]);
-        const txtEsc = strNormalize(fila[7]);
-        const txtDep = strNormalize(fila[8]);
+        const txtRol = strNormalize(fila[4]);
+        const txtFac = strNormalize(fila[5]);
+        const txtEsc = strNormalize(fila[6]);
+        const txtDep = strNormalize(fila[7]);
 
         // Mapear texto a ID numérico usando los catálogos en memoria
         const matchRol = catalogos.roles.find(x => strNormalize(x.nombre) === txtRol);
@@ -99,18 +99,17 @@ export default function ImportarUsuarios() {
           nombres: fila[0] || "",
           apellidos: fila[1] || "",
           correo_institucional: fila[2] || "",
-          password: fila[3] || "",
-          celular: fila[4] || "",
+          celular: fila[3] || "",
           // Si hace match guarda el ID, sino guarda null para forzar error visual en el front
           rol: matchRol ? matchRol.id : "",
           facultad: matchFac ? matchFac.id : "",
           escuela: matchEsc ? matchEsc.id : "",
           departamento: matchDep ? matchDep.id : "",
           // Mantener el texto original enviado por si hay que renderizar advertencias
-          rol_raw: fila[5] || "",
-          facultad_raw: fila[6] || "",
-          escuela_raw: fila[7] || "",
-          departamento_raw: fila[8] || "",
+          rol_raw: fila[4] || "",
+          facultad_raw: fila[5] || "",
+          escuela_raw: fila[6] || "",
+          departamento_raw: fila[7] || "",
           statusCarga: "pendiente",
           mensajeError: ""
         };
@@ -148,7 +147,7 @@ export default function ImportarUsuarios() {
 
   // Validar si el lote entero no tiene errores rojos de nulos obligatorios ni llaves foráneas vacías
   const isLoteValido = filas.every(
-    (f) => f.nombres.trim() !== "" && f.correo_institucional.trim() !== "" && f.password.trim() !== "" && f.rol && f.facultad
+    (f) => f.nombres.trim() !== "" && f.correo_institucional.trim() !== "" && f.rol && f.facultad
   );
 
   const handleProcesarMasivo = async () => {
@@ -165,7 +164,6 @@ export default function ImportarUsuarios() {
           nombres: filaActual.nombres,
           apellidos: filaActual.apellidos || "",
           correo_institucional: filaActual.correo_institucional,
-          password: filaActual.password,
           celular: filaActual.celular || null,
           rol: filaActual.rol ? parseInt(filaActual.rol) : null,
           facultad: filaActual.facultad ? parseInt(filaActual.facultad) : null,
@@ -221,12 +219,11 @@ export default function ImportarUsuarios() {
               <li>Columna A: Nombres</li>
               <li>Columna B: Apellidos</li>
               <li>Columna C: Correo institucional</li>
-              <li>Columna D: Contraseña</li>
-              <li>Columna E: Celular (opcional)</li>
-              <li>Columna F: Rol (ej: Docente)</li>
-              <li>Columna G: Facultad</li>
-              <li>Columna H: Escuela (opcional)</li>
-              <li>Columna I: Departamento (opcional)</li>
+              <li>Columna D: Celular (opcional)</li>
+              <li>Columna E: Rol (obligatorio, ej: Docente)</li>
+              <li>Columna F: Facultad</li>
+              <li>Columna G: Escuela (opcional)</li>
+              <li>Columna H: Departamento (opcional)</li>
             </ul>
           </div>
         )}
@@ -260,7 +257,6 @@ export default function ImportarUsuarios() {
                       <th className="p-3 pl-4 w-44">Nombres *</th>
                       <th className="p-3 w-40">Apellidos</th>
                       <th className="p-3 w-48">Correo Inst. *</th>
-                      <th className="p-3 w-36">Contraseña *</th>
                       <th className="p-3 w-32">Celular</th>
                       <th className="p-3 w-48">Rol *</th>
                       <th className="p-3 w-56">Facultad *</th>
@@ -273,7 +269,6 @@ export default function ImportarUsuarios() {
                     {filas.map((f) => {
                       const nomError = f.nombres.trim() === "";
                       const corrError = f.correo_institucional.trim() === "";
-                      const passError = f.password.trim() === "";
                       
                       return (
                         <tr key={f.indexKey} className="hover:bg-slate-50/50 transition-colors">
@@ -285,9 +280,6 @@ export default function ImportarUsuarios() {
                           </td>
                           <td className={`p-2 ${corrError ? "bg-red-50" : ""}`}>
                             <input type="email" value={f.correo_institucional} onChange={(e) => handleCellEdit(f.indexKey, "correo_institucional", e.target.value)} className={`w-full bg-transparent p-1 border rounded ${corrError ? "border-red-400 text-red-900" : "border-transparent focus:border-slate-300"}`} />
-                          </td>
-                          <td className={`p-2 ${passError ? "bg-red-50" : ""}`}>
-                            <input type="text" value={f.password} onChange={(e) => handleCellEdit(f.indexKey, "password", e.target.value)} className={`w-full bg-transparent p-1 border rounded ${passError ? "border-red-400 text-red-900" : "border-transparent focus:border-slate-300"}`} />
                           </td>
                           <td className="p-2">
                             <input type="text" value={f.celular} onChange={(e) => handleCellEdit(f.indexKey, "celular", e.target.value)} className="w-full bg-transparent p-1 border border-transparent focus:border-slate-300 rounded" />

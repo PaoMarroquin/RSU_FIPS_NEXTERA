@@ -115,6 +115,25 @@ const getIniciales = (nombre = "") =>
     .map((p) => p[0]?.toUpperCase())
     .join("") || "?";
 
+const AYUDA_DIRECTOR = {
+  general:
+    "Verifique que la unidad académica, el periodo, el título y los beneficiarios sean coherentes.",
+  fundamentacion:
+    "Compruebe que se justifique por qué se trabaja con este grupo y para qué.",
+  diagnostico:
+    "Revise que el diagnóstico describa con datos reales el problema y la justificación.",
+  objetivos:
+    "Confirme que los objetivos sean medibles y estén alineados con los resultados e impacto esperados.",
+  actividades:
+    "Valide que las actividades cubran los objetivos planteados.",
+  cronograma:
+    "Revise que las fechas y el orden de las acciones sean consistentes con el periodo.",
+  recursos:
+    "Verifique que las horas y los materiales correspondan a las actividades declaradas.",
+  financiamiento:
+    "Compare los montos y partidas con la descripción de gastos y el tope permitido.",
+};
+
 export default function RevisionProyectos() {
   const navigate = useNavigate();
 
@@ -335,7 +354,12 @@ export default function RevisionProyectos() {
   const txtFechasClave = () =>
     [
       `Inicio: ${formatearFecha(p.fecha_inicio)}`,
-      `Evaluación de avance: ${formatearFecha(p.fecha_evaluacion_avance)}`,
+      ...(Array.isArray(p.fechas_evaluacion_avance) && p.fechas_evaluacion_avance.length > 0
+        ? p.fechas_evaluacion_avance.map(
+            (f, i) =>
+              `${i + 1}.ª revisión: ${formatearFecha(typeof f === "object" && f ? f.fecha : f)}`
+          )
+        : [`Evaluación de avance: ${formatearFecha(p.fecha_evaluacion_avance)}`]),
       `Término: ${formatearFecha(p.fecha_termino)}`,
       `Encuesta docentes: ${formatearFecha(p.fecha_encuesta_docentes)}`,
       `Encuesta alumnos: ${formatearFecha(p.fecha_encuesta_alumnos)}`,
@@ -732,6 +756,32 @@ export default function RevisionProyectos() {
                     </div>
                   ) : (
                     <div className="mx-auto max-w-3xl space-y-3">
+                      {(() => {
+                        const idx = SECCIONES.findIndex(
+                          (sec) => sec.id === activeTab
+                        );
+                        const siguiente = SECCIONES[idx + 1];
+                        const ayuda = AYUDA_DIRECTOR[activeTab];
+                        if (!ayuda) return null;
+                        return (
+                          <div className="rounded-md border border-sky-200 bg-sky-50 px-3 py-2 text-xs text-sky-800">
+                            <p className="m-0">
+                              <strong>
+                                Sección {idx + 1} de {SECCIONES.length}:
+                              </strong>{" "}
+                              {ayuda}
+                            </p>
+                            <p className="m-0 mt-1 text-sky-700">
+                              {actionType === "observar"
+                                ? "Use el campo de cada fila para registrar una observación solo si hay algo que corregir."
+                                : "Revise el contenido antes de aprobar."}{" "}
+                              {siguiente
+                                ? `Siguiente: ${siguiente.label}.`
+                                : "Es la última sección: ya puede confirmar su evaluación."}
+                            </p>
+                          </div>
+                        );
+                      })()}
                       {activeTab === "general" && (
                         <>
                           {renderFilaDeEvaluacion(

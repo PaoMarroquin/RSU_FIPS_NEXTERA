@@ -21,7 +21,7 @@ const formatearFecha = (fecha) => {
   return anio && mes && dia ? `${dia}/${mes}/${anio}` : fecha;
 };
 
-export default function Cronograma({ data, updateData }) {
+export default function Cronograma({ data, updateData, mostrarErrores = false }) {
   const cronogramas = Array.isArray(data.cronogramas)
     ? data.cronogramas
     : [];
@@ -197,8 +197,9 @@ export default function Cronograma({ data, updateData }) {
         </div>
       )}
 
-      {(erroresCronograma.length > 0 ||
-        accionesSinActividad.length > 0) && (
+      {mostrarErrores &&
+        (erroresCronograma.length > 0 ||
+          accionesSinActividad.length > 0) && (
           <div
             role="alert"
             className="space-y-2 rounded-md border border-red-200 bg-red-50 px-3 py-3 text-xs text-red-800"
@@ -279,7 +280,7 @@ export default function Cronograma({ data, updateData }) {
                       <tr
                         key={`${id}-${index}`}
                         className={
-                          errores.length > 0
+                          mostrarErrores && errores.length > 0
                             ? "bg-red-50/20"
                             : "hover:bg-slate-50/50"
                         }

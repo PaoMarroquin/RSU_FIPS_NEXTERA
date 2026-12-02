@@ -2,6 +2,42 @@ import { useState, useCallback } from 'react';
 import { proyectoApi } from '../../../shared/api/proyectos/proyectoApi';
 import { useToast } from '../../../shared/context/ToastContext';
 
+// Secciones oficiales del backend (observaciones_secciones) y etiquetas legibles.
+const SECCION_POR_CAMPO = {
+  unidad_academica: "datos_generales", periodo_semestre: "datos_generales", titulo: "datos_generales",
+  asignaturas: "datos_generales", anio_carrera: "datos_generales", num_docentes_estudiantes: "datos_generales",
+  lugar_ejecucion: "datos_generales", beneficiarios: "datos_generales", eje_rsu: "datos_generales",
+  ejes_subitems: "datos_generales", tipo_actividad: "datos_generales", ods: "datos_generales",
+  metas_indicadores: "datos_generales", fechas_clave: "datos_generales",
+  fund_por_que_grupo: "fundamentacion", fund_para_que_proyecto: "fundamentacion", fund_mecanismo_ensenanza: "fundamentacion",
+  diag_estado_grupo: "diagnostico", diag_problemas_detectados: "diagnostico",
+  diag_aportes_formacion: "diagnostico", diag_justificacion_intervencion: "diagnostico",
+  obj_logro_intervencion: "objetivos", obj_mejora_curricular: "objetivos",
+  resultado_en_beneficiarios: "resultados", resultado_en_curriculo: "resultados", impacto_esperado: "resultados",
+  actividades: "actividades", cronograma: "cronograma",
+  rec_humanos: "recursos", rec_materiales: "recursos",
+  monto_financiamiento: "financiamiento", fuentes_financiamiento: "financiamiento",
+  descripcion_gastos: "financiamiento", observaciones_financiamiento: "financiamiento",
+};
+
+const ETIQUETAS_CAMPO = {
+  unidad_academica: "Unidad académica", periodo_semestre: "Periodo y semestre", titulo: "Título del proyecto",
+  asignaturas: "Asignaturas", anio_carrera: "Año de carrera", num_docentes_estudiantes: "N.º de docentes y estudiantes",
+  lugar_ejecucion: "Lugar de ejecución", beneficiarios: "Beneficiarios", eje_rsu: "Eje RSU",
+  ejes_subitems: "Sub-ejes", tipo_actividad: "Tipo de actividad", ods: "ODS",
+  metas_indicadores: "Metas e indicadores", fechas_clave: "Fechas clave",
+  fund_por_que_grupo: "¿Por qué se trabaja con este grupo?", fund_para_que_proyecto: "¿Para qué se realiza el proyecto?",
+  fund_mecanismo_ensenanza: "Mecanismo de enseñanza-aprendizaje",
+  diag_estado_grupo: "Estado actual del grupo", diag_problemas_detectados: "Problemas detectados",
+  diag_aportes_formacion: "Aportes a la formación", diag_justificacion_intervencion: "Justificación de la intervención",
+  obj_logro_intervencion: "Logro esperado en el beneficiario", obj_mejora_curricular: "Mejora curricular esperada",
+  resultado_en_beneficiarios: "Resultado en beneficiarios", resultado_en_curriculo: "Resultado en el currículo",
+  impacto_esperado: "Impacto esperado", actividades: "Actividades", cronograma: "Cronograma",
+  rec_humanos: "Recursos humanos", rec_materiales: "Recursos materiales",
+  monto_financiamiento: "Monto de financiamiento", fuentes_financiamiento: "Fuentes y partidas",
+  descripcion_gastos: "Descripción de gastos", observaciones_financiamiento: "Observaciones de financiamiento",
+};
+
 export const useRevision = () => {
   const [proyectos, setProyectos] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -160,16 +196,25 @@ console.log("RESULTADOS:", response?.results);
         await proyectoApi.aprobarProyecto(selectedProyecto.id, payload);
       } else if (actionType === "observar") {
         let textoEstructurado = "";
+        const observacionesSecciones = {};
+        Object.entries(camposConObservacion).forEach(([campo, textoObs]) => {
+          const seccion = SECCION_POR_CAMPO[campo] || "datos_generales";
+          const etiqueta = ETIQUETAS_CAMPO[campo] || campo.replace(/_/g, " ");
+          observacionesSecciones[seccion] = observacionesSecciones[seccion]
+            ? `${observacionesSecciones[seccion]}\n- ${etiqueta}: ${textoObs}`
+            : `- ${etiqueta}: ${textoObs}`;
+        });
         if (observacionesCampos.observacion_general?.trim()) {
           textoEstructurado += `RESUMEN GENERAL:\n${observacionesCampos.observacion_general.trim()}\n\n`;
         }
         textoEstructurado += "DETALLE DE OBSERVACIONES POR CAMPO:\n";
 
         Object.entries(camposConObservacion).forEach(([campo, textoObs]) => {
-          const nombreFormateado = campo.replace(/_/g, " ").toUpperCase();
+          const nombreFormateado = ETIQUETAS_CAMPO[campo] || campo.replace(/_/g, " ");
           textoEstructurado += `- En [${nombreFormateado}]: ${textoObs}\n`;
         });
         payload.comentario_tecnico = textoEstructurado;
+        payload.observaciones_secciones = observacionesSecciones;
         await proyectoApi.observarProyecto(selectedProyecto.id, payload);
       }
 

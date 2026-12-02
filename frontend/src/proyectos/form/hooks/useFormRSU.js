@@ -42,6 +42,7 @@ const mockInitialData = {
   metas_indicadores: [],
   fechaInicio: '',
   fechaEvaluacion: '',
+  fechasEvaluacion: [''],
   fechaTermino: '',
   encuestaDocentes: '',
   encuestaEstudiantes: '',
@@ -440,7 +441,14 @@ const construirPayload = (formData) => {
       })),
 
     fecha_inicio: formData.fechaInicio || null,
-    fecha_evaluacion_avance: formData.fechaEvaluacion || null,
+    fechas_evaluacion_avance: (Array.isArray(formData.fechasEvaluacion)
+      ? formData.fechasEvaluacion
+      : [formData.fechaEvaluacion]
+    ).filter(Boolean),
+    fecha_evaluacion_avance:
+      (Array.isArray(formData.fechasEvaluacion)
+        ? formData.fechasEvaluacion.find(Boolean)
+        : formData.fechaEvaluacion) || null,
     fecha_termino: formData.fechaTermino || null,
 
     fecha_encuesta_docentes: formData.encuestaDocentes || null,
@@ -963,8 +971,68 @@ export const useFormRSU = () => {
   const pasosCompletados = [1, 2, 3, 4, 5, 6, 7, 8, 9]
     .filter((numero) => isStepValid(numero));
 
-  const nextStep = () =>
+  // Pasos en los que el usuario ya intentó continuar o enviar.
+  // Las alertas de campos incompletos solo se muestran después de eso.
+  const [pasosIntentados, setPasosIntentados] = useState([]);
+
+  const marcarIntento = useCallback((pasos) => {
+    const lista = Array.isArray(pasos) ? pasos : [pasos];
+    setPasosIntentados((prev) => {
+      const nuevos = lista.filter((n) => !prev.includes(n));
+      return nuevos.length ? [...prev, ...nuevos] : prev;
+    });
+  }, []);
+
+  const mostrarErrores = (numeroPaso) =>
+    pasosIntentados.includes(numeroPaso);
+
+  // Mensajes de guía al completar cada sección.
+  const mensajesGuia = {
+    1: 'Datos generales completos. Continúa con la Fundamentación.',
+    2: 'Fundamentación completa. Sigue con el Diagnóstico.',
+    3: 'Diagnóstico completo. Define ahora los Objetivos.',
+    4: 'Objetivos completos. Registra las Actividades.',
+    5: 'Actividades completas. Arma el Cronograma.',
+    6: 'Sección completa. Puedes pasar a la siguiente.',
+    7: 'Cronograma completo. Registra los Recursos Humanos.',
+    8: 'Recursos completos. Continúa con el Financiamiento.',
+    9: 'Financiamiento completo. Ya puedes finalizar y enviar a revisión.',
+  };
+
+  const completadosPrevRef = useRef(null);
+  const claveCompletados = pasosCompletados.join(',');
+
+  useEffect(() => {
+    const actuales = claveCompletados
+      ? claveCompletados.split(',').map(Number)
+      : [];
+
+    if (completadosPrevRef.current === null) {
+      completadosPrevRef.current = actuales;
+      return undefined;
+    }
+
+    const previos = completadosPrevRef.current;
+    completadosPrevRef.current = actuales;
+
+    const nuevo = actuales.find(
+      (n) => !previos.includes(n) && n === step
+    );
+
+    if (!nuevo) return undefined;
+
+    const timer = setTimeout(() => {
+      showToast('success', mensajesGuia[nuevo]);
+    }, 800);
+
+    return () => clearTimeout(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [claveCompletados]);
+
+  const nextStep = () => {
+    marcarIntento(step);
     setStep((prev) => Math.min(prev + 1, 9));
+  };
 
   const prevStep = () =>
     setStep((prev) => Math.max(prev - 1, 1));
@@ -1021,6 +1089,10 @@ export const useFormRSU = () => {
       return false;
     }
 
+    if (modo !== 'BORRADOR') {
+      marcarIntento([1, 2, 3, 4, 5, 6, 7, 8, 9]);
+    }
+
     isSubmittingRef.current = true;
     setIsSubmitting(true);
 
@@ -1068,6 +1140,15 @@ export const useFormRSU = () => {
       if (fuentes.length > 0) {
         const erroresFinanciamiento = [];
 
+        // Copia donde se guardan los ids que devuelve el servidor, para que
+        // un reintento actualice las filas en vez de crearlas de nuevo.
+        const fuentesActualizadas = fuentes.map((f) => ({
+          ...f,
+          partidas: Array.isArray(f.partidas)
+            ? f.partidas.map((pt) => ({ ...pt }))
+            : [],
+        }));
+
         for (const [indiceFuente, fuente] of fuentes.entries()) {
           if (!fuente.fuente_financiamiento) continue;
 
@@ -1093,6 +1174,7 @@ export const useFormRSU = () => {
 
             fuenteIdAsignado =
               respuestaFuente?.id || fuenteIdAsignado;
+            fuentesActualizadas[indiceFuente].id = fuenteIdAsignado;
           } catch (errorFuente) {
             erroresFinanciamiento.push(
               `Fuente #${indiceFuente + 1}: ${obtenerMensajeError(errorFuente)}`
@@ -1139,10 +1221,16 @@ export const useFormRSU = () => {
                   partidaPayload
                 );
               } else {
-                await proyectoApi.crearPartidaPresupuestaria(
-                  proyectoId,
-                  partidaPayload
-                );
+                const respuestaPartida =
+                  await proyectoApi.crearPartidaPresupuestaria(
+                    proyectoId,
+                    partidaPayload
+                  );
+                if (respuestaPartida?.id) {
+                  fuentesActualizadas[indiceFuente].partidas[
+                    indicePartida
+                  ].id = respuestaPartida.id;
+                }
               }
             } catch (errorPartida) {
               erroresFinanciamiento.push(
@@ -1151,6 +1239,8 @@ export const useFormRSU = () => {
             }
           }
         }
+
+        updateData('fuentes_financiamiento', fuentesActualizadas);
 
         if (erroresFinanciamiento.length > 0) {
           console.warn(
@@ -1270,6 +1360,8 @@ export const useFormRSU = () => {
     formData,
     pasosCompletados,
     isSubmitting,
+    mostrarErrores,
+    marcarIntento,
 
     updateData,
     nextStep,

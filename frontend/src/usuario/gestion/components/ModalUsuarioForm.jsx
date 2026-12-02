@@ -74,6 +74,12 @@ export default function ModalUsuarioForm({ usuario, onClose, onSaved }) {
     setLoading(true);
     setErrorMessage("");
 
+    if (!data.rol) {
+      setErrorMessage("El rol es obligatorio. Seleccione un rol.");
+      setLoading(false);
+      return;
+    }
+
     try {
       if (isEditing) {
         // Payload exacto de tu archivo EditarUsuarios.jsx
@@ -81,6 +87,7 @@ export default function ModalUsuarioForm({ usuario, onClose, onSaved }) {
           nombres: data.nombres,
           apellidos: data.apellidos,
           celular: data.celular || null,
+          rol: parseInt(data.rol, 10),
           facultad: data.facultad ? parseInt(data.facultad) : null,
           escuela: data.escuela ? parseInt(data.escuela) : null,
           departamento: data.departamento ? parseInt(data.departamento) : null,
@@ -92,7 +99,6 @@ export default function ModalUsuarioForm({ usuario, onClose, onSaved }) {
           nombres: data.nombres,
           apellidos: data.apellidos || "",
           correo_institucional: data.correo_institucional,
-          password: data.password,
           celular: data.celular || null,
           rol: data.rol ? parseInt(data.rol) : null,
           facultad: data.facultad ? parseInt(data.facultad) : null,
@@ -182,13 +188,6 @@ export default function ModalUsuarioForm({ usuario, onClose, onSaved }) {
                     className={`h-10 px-3 rounded-lg border border-slate-300 text-sm outline-none ${isEditing ? 'bg-slate-100 text-slate-400 cursor-not-allowed' : 'focus:ring-2 focus:ring-[#7B1E3A]/20 focus:border-[#7B1E3A]'}`} />
                 </div>
 
-                {!isEditing && (
-                  <div className="flex flex-col gap-2">
-                    <label className="text-xs font-semibold text-slate-600 uppercase tracking-wider">Contraseña *</label>
-                    <input type="password" name="password" required minLength={8} value={data.password} onChange={handleChange} className="h-10 px-3 rounded-lg border border-slate-300 text-sm outline-none focus:ring-2 focus:ring-[#7B1E3A]/20 focus:border-[#7B1E3A]" />
-                  </div>
-                )}
-
                 <div className="flex flex-col gap-2">
                   <label className="text-xs font-semibold text-slate-600 uppercase tracking-wider">Celular</label>
                   <input type="text" name="celular" value={data.celular} onChange={handleChange} className="h-10 px-3 rounded-lg border border-slate-300 text-sm outline-none focus:ring-2 focus:ring-[#7B1E3A]/20 focus:border-[#7B1E3A]" />
@@ -206,9 +205,9 @@ export default function ModalUsuarioForm({ usuario, onClose, onSaved }) {
               </div>
 
               <div className="pt-4 border-t border-slate-100 grid grid-cols-1 md:grid-cols-2 gap-6">
-                {!isEditing && (
+                {(
                   <PaginatedSelect
-                    label="Rol del Usuario"
+                    label="Rol del Usuario *"
                     name="rol"
                     value={data.rol}
                     selectedName={data.rol_nombre}

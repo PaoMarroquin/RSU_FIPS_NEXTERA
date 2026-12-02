@@ -506,7 +506,14 @@ const ReporteExpediente = ({
                       </Fila>
                       <Fila numero="1.14" etiqueta="Fecha de inicio">{fecha(proyecto.fecha_inicio)}</Fila>
                       <Fila numero="1.15" etiqueta="Fecha de evaluación de avance">
-                        {fecha(proyecto.fecha_evaluacion_avance)}
+                        {Array.isArray(proyecto.fechas_evaluacion_avance) &&
+                        proyecto.fechas_evaluacion_avance.length > 0
+                          ? proyecto.fechas_evaluacion_avance.map((f, i) => (
+                              <div key={i}>
+                                {i + 1}.ª revisión: {fecha(typeof f === 'object' && f ? f.fecha : f)}
+                              </div>
+                            ))
+                          : fecha(proyecto.fecha_evaluacion_avance)}
                       </Fila>
                       <Fila numero="1.16" etiqueta="Fecha de término">{fecha(proyecto.fecha_termino)}</Fila>
                       <Fila numero="1.17" etiqueta="Fecha de aplicación de Encuesta de evaluación de intervención">

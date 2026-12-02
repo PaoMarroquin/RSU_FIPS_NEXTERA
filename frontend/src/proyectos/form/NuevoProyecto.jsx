@@ -29,6 +29,7 @@ export default function NuevoProyecto() {
     handleCancelar,
     enviarProyectoBackend,
     isSubmitting,
+    mostrarErrores,
     // Beneficiarios (catálogo GET /api/v1/tipos-beneficiario/).
     tiposBeneficiario,
     cargandoBeneficiarios,
@@ -44,6 +45,22 @@ export default function NuevoProyecto() {
   } = useFormRSU();
 
   const navigate = useNavigate();
+
+  const SECCION_POR_PASO = {
+    1: "datos_generales", 2: "fundamentacion", 3: "diagnostico",
+    4: "objetivos", 5: "resultados", 6: "actividades",
+    7: "cronograma", 8: "recursos", 9: "financiamiento",
+  };
+  const seccionesObs = formData.ultima_observacion?.secciones || {};
+  const pasosObservados =
+    formData.estado === "observado"
+      ? Object.entries(SECCION_POR_PASO)
+          .filter(([, clave]) => String(seccionesObs[clave] || "").trim())
+          .map(([n]) => Number(n))
+      : [];
+  const observacionPasoActual = String(
+    seccionesObs[SECCION_POR_PASO[step]] || ""
+  ).trim();
 
   const handleCancelarYGuardarBorrador = () => {
     handleCancelar();
@@ -114,10 +131,19 @@ export default function NuevoProyecto() {
             </div>
           )}
 
+        {/* OBSERVACIÓN ESPECÍFICA DEL PASO ACTUAL */}
+        {formData.estado === "observado" && observacionPasoActual && (
+          <div className="rounded-xl border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900">
+            <p className="m-0 font-semibold">Observación del Departamento en esta sección:</p>
+            <p className="m-0 mt-1 whitespace-pre-wrap">{observacionPasoActual}</p>
+          </div>
+        )}
+
         {/* PASOS DEL FORMULARIO */}
         <Stepper
           currentStep={step}
           pasosCompletados={pasosCompletados}
+          pasosObservados={pasosObservados}
           goToStep={goToStep}
         />
 
@@ -175,6 +201,7 @@ export default function NuevoProyecto() {
                 <Cronograma
                   data={formData}
                   updateData={updateData}
+                  mostrarErrores={mostrarErrores(7)}
                 />
               )}
 
@@ -182,6 +209,7 @@ export default function NuevoProyecto() {
                 <Recursos
                   data={formData}
                   updateData={updateData}
+                  mostrarErrores={mostrarErrores(8)}
                 />
               )}
 
