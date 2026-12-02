@@ -62,6 +62,33 @@ export default function ModalUsuarioForm({ usuario, onClose, onSaved }) {
     }
   }, [isEditing, usuario]);
 
+  const validateForm = () => {
+    const requiredFields = [
+      { field: "nombres", label: "Nombres" },
+      { field: "apellidos", label: "Apellidos" },
+      { field: "correo_institucional", label: "Correo institucional" },
+      { field: "rol", label: "Rol" },
+      { field: "facultad", label: "Facultad" },
+      { field: "escuela", label: "Escuela profesional" },
+      { field: "departamento", label: "Departamento académico" }
+    ];
+
+    if (!isEditing && allowPassword) {
+      requiredFields.push({ field: "password", label: "Contraseña" });
+    }
+
+    for (const item of requiredFields) {
+      const value = data[item.field];
+
+      if (value === null || value === undefined || String(value).trim() === "") {
+        setErrorMessage(`El campo "${item.label}" es obligatorio.`);
+        return false;
+      }
+    }
+
+    return true;
+  };
+
   const handleChange = (e) => {
     const { name, value } = e.target;
     setData((prev) => ({ ...prev, [name]: value }));
@@ -73,8 +100,9 @@ export default function ModalUsuarioForm({ usuario, onClose, onSaved }) {
 
   const handleSubmit = async (e) => {
     e.preventDefault();
-    setLoading(true);
     setErrorMessage("");
+    if (!validateForm()) return;
+    setLoading(true);
 
     try {
       if (isEditing) {
@@ -83,6 +111,7 @@ export default function ModalUsuarioForm({ usuario, onClose, onSaved }) {
           nombres: data.nombres,
           apellidos: data.apellidos,
           celular: data.celular || null,
+          rol: data.rol ? parseInt(data.rol) : null, //mandar rol nuevo
           facultad: data.facultad ? parseInt(data.facultad) : null,
           escuela: data.escuela ? parseInt(data.escuela) : null,
           departamento: data.departamento ? parseInt(data.departamento) : null,
@@ -208,17 +237,15 @@ export default function ModalUsuarioForm({ usuario, onClose, onSaved }) {
               </div>
 
               <div className="pt-4 border-t border-slate-100 grid grid-cols-1 md:grid-cols-2 gap-6">
-                {!isEditing && (
-                  <PaginatedSelect
-                    label="Rol del Usuario"
-                    name="rol"
-                    value={data.rol}
-                    selectedName={data.rol_nombre}
-                    onChange={(e, nombre) => { handleChange(e); updateData("rol_nombre", nombre); }}
-                    fetchFn={fetchRoles}
-                    placeholder="Seleccione un rol"
-                  />
-                )}
+                <PaginatedSelect
+                  label="Rol del Usuario"
+                  name="rol"
+                  value={data.rol}
+                  selectedName={data.rol_nombre}
+                  onChange={(e, nombre) => { handleChange(e); updateData("rol_nombre", nombre); }}
+                  fetchFn={fetchRoles}
+                  placeholder="Seleccione un rol"
+                />
 
                 <PaginatedSelect
                   label="Facultad"
