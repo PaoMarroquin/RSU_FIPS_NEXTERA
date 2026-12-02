@@ -40,7 +40,7 @@ from rest_framework.pagination import PageNumberPagination
 from rest_framework.views import APIView
 from rest_framework.response import Response
 from rest_framework.permissions import IsAuthenticated
-from rest_framework.exceptions import PermissionDenied
+from rest_framework.exceptions import PermissionDenied, ValidationError
 from django.utils import timezone
 from django.db import transaction
 from django.db.models import Q, Sum, F, ExpressionWrapper, DecimalField
@@ -559,9 +559,33 @@ class PartidaPresupuestariaListCreateView(generics.ListCreateAPIView):
             proyecto_id=self.kwargs['proyecto_pk']
         ).order_by('orden')
 
-    def perform_create(self, serializer):
-        proyecto = get_proyecto_editable(self.kwargs['proyecto_pk'], self.request.user)
+    def create(self, request, *args, **kwargs):
+        proyecto = get_proyecto_editable(self.kwargs['proyecto_pk'], request.user)
+        serializer = self.get_serializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        data = serializer.validated_data
+        fuente_obj = data.get('fuente')
+        if fuente_obj is not None and fuente_obj.proyecto_id != proyecto.id:
+            raise ValidationError({'fuente': 'La fuente de financiamiento no pertenece a este proyecto.'})
+
+        # Evita duplicar la misma partida si el cliente reintenta un guardado tras un fallo.
+        existente = PartidaPresupuestaria.objects.filter(
+            proyecto=proyecto,
+            fuente=fuente_obj,
+            categoria=data.get('categoria', ''),
+            tipo_recurso=data.get('tipo_recurso', ''),
+            descripcion=data.get('descripcion', ''),
+            unidad=data.get('unidad', ''),
+            cantidad=data.get('cantidad', 1),
+            costo_unitario=data['costo_unitario'],
+            orden=data.get('orden', 0),
+        ).order_by('id').first()
+        if existente is not None:
+            return Response(self.get_serializer(existente).data, status=status.HTTP_200_OK)
+
         serializer.save(proyecto=proyecto)
+        headers = self.get_success_headers(serializer.data)
+        return Response(serializer.data, status=status.HTTP_201_CREATED, headers=headers)
 
 
 class PartidaPresupuestariaDetailView(generics.RetrieveUpdateDestroyAPIView):
@@ -644,9 +668,25 @@ class FuenteFinanciamientoListCreateView(generics.ListCreateAPIView):
         _verificar_proyecto_visible(self.kwargs['proyecto_pk'], self.request.user)
         return FuenteFinanciamiento.objects.filter(proyecto_id=self.kwargs['proyecto_pk'])
 
-    def perform_create(self, serializer):
-        proyecto = get_proyecto_editable(self.kwargs['proyecto_pk'], self.request.user)
+    def create(self, request, *args, **kwargs):
+        proyecto = get_proyecto_editable(self.kwargs['proyecto_pk'], request.user)
+        serializer = self.get_serializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        data = serializer.validated_data
+
+        # Evita duplicar la misma fuente si el cliente reintenta el guardado tras un fallo.
+        existente = FuenteFinanciamiento.objects.filter(
+            proyecto=proyecto,
+            fuente=data['fuente'],
+            monto=data.get('monto', Decimal('0.00')),
+            descripcion=data.get('descripcion', ''),
+        ).order_by('id').first()
+        if existente is not None:
+            return Response(self.get_serializer(existente).data, status=status.HTTP_200_OK)
+
         serializer.save(proyecto=proyecto)
+        headers = self.get_success_headers(serializer.data)
+        return Response(serializer.data, status=status.HTTP_201_CREATED, headers=headers)
 
 
 class FuenteFinanciamientoDetailView(generics.RetrieveUpdateDestroyAPIView):
