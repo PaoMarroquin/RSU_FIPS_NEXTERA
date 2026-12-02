@@ -23,6 +23,7 @@ Conecta con:
 - apps/proyectos/views.py: vistas que los usan.
 - apps/planificacion/models.py: catalogos referenciados por el proyecto.
 """
+from datetime import date
 from rest_framework import serializers
 from django.db import transaction
 from django.db.models import Sum, F
@@ -436,6 +437,7 @@ class ProyectoRSUSerializer(serializers.ModelSerializer):
         max_digits=5, decimal_places=2, read_only=True)
     informe_finalizacion_estado = serializers.SerializerMethodField(read_only=True)
     constancia_aprobada = serializers.SerializerMethodField(read_only=True)
+    ultima_observacion = serializers.SerializerMethodField(read_only=True)
 
     class Meta:
         model = ProyectoRSU
@@ -469,6 +471,7 @@ class ProyectoRSUSerializer(serializers.ModelSerializer):
             'metas_indicadores',
             'fecha_inicio',
             'fecha_evaluacion_avance',
+            'fechas_evaluacion_avance',
             'fecha_termino',
             'fecha_encuesta_docentes',
             'fecha_encuesta_alumnos',
@@ -544,7 +547,7 @@ class ProyectoRSUSerializer(serializers.ModelSerializer):
             'fecha_inicio_ejecucion', 'fecha_cierre',
 
             # ── Historial y Revisiones (Módulo 4) ─────────────────────────
-            'revisiones', 'historial_estados',
+            'revisiones', 'ultima_observacion', 'historial_estados',
 
             # ── Finalización (HU-09) ──────────────────────────────────────
             'informe_finalizacion_estado', 'constancia_aprobada',
@@ -598,6 +601,33 @@ class ProyectoRSUSerializer(serializers.ModelSerializer):
     def get_constancia_aprobada(self, obj):
         informe = self._informe(obj)
         return bool(informe and informe.constancia_aprobada)
+
+    def get_ultima_observacion(self, obj):
+        if obj.estado != 'observado':
+            return None
+        observadas = [
+            r for r in obj.revisiones.all()
+            if r.decision == 'observado' and r.etapa == 'planificacion'
+        ]
+        if not observadas:
+            return None
+        ultima = max(observadas, key=lambda r: r.created_at)
+        revisor_nombre = ''
+        if ultima.revisor_id:
+            revisor_nombre = f'{ultima.revisor.nombres} {ultima.revisor.apellidos}'.strip()
+        return {
+            'id': ultima.id,
+            'comentario_tecnico': ultima.comentario_tecnico,
+            'observaciones_secciones': ultima.observaciones_secciones or {},
+            'revisor_nombre': revisor_nombre,
+            'created_at': ultima.created_at.isoformat(),
+        }
+
+    def to_representation(self, instance):
+        data = super().to_representation(instance)
+        if not data.get('fechas_evaluacion_avance') and instance.fecha_evaluacion_avance:
+            data['fechas_evaluacion_avance'] = [instance.fecha_evaluacion_avance.isoformat()]
+        return data
 
     def _validar_entero_no_negativo(self, campo, value):
         if isinstance(value, float) and not value.is_integer():
@@ -727,6 +757,35 @@ class ProyectoRSUSerializer(serializers.ModelSerializer):
         self._validate_fechas_proyecto(attrs)
         return attrs
 
+    def validate_fechas_evaluacion_avance(self, value):
+        if value is None:
+            return []
+        if not isinstance(value, list):
+            raise serializers.ValidationError('Debe ser una lista de fechas en formato YYYY-MM-DD.')
+
+        normalizadas = []
+        parsed = []
+        vistas = set()
+        for item in value:
+            raw = item.get('fecha') if isinstance(item, dict) else item
+            if raw in (None, ''):
+                continue
+            try:
+                fecha_dt = raw if isinstance(raw, date) else date.fromisoformat(str(raw).strip())
+            except ValueError:
+                raise serializers.ValidationError(
+                    f'Fecha inválida "{raw}". Use el formato YYYY-MM-DD.')
+            iso = fecha_dt.isoformat()
+            if iso in vistas:
+                raise serializers.ValidationError('No repita fechas de evaluación de avance.')
+            if parsed and fecha_dt < parsed[-1]:
+                raise serializers.ValidationError(
+                    'Las fechas de evaluación deben estar en orden cronológico.')
+            vistas.add(iso)
+            parsed.append(fecha_dt)
+            normalizadas.append(iso)
+        return normalizadas
+
     def _validate_fechas_proyecto(self, attrs):
         inst = self.instance
         inicio = attrs.get('fecha_inicio', getattr(inst, 'fecha_inicio', None))
@@ -734,13 +793,30 @@ class ProyectoRSUSerializer(serializers.ModelSerializer):
         if inicio and termino and termino < inicio:
             raise serializers.ValidationError(
                 {'fecha_termino': 'La fecha de término no puede ser anterior a la fecha de inicio.'})
-        evaluacion = attrs.get('fecha_evaluacion_avance', getattr(inst, 'fecha_evaluacion_avance', None))
-        if inicio and evaluacion and evaluacion < inicio:
-            raise serializers.ValidationError(
-                {'fecha_evaluacion_avance': 'La fecha de evaluación no puede ser anterior a la fecha de inicio.'})
-        if evaluacion and termino and termino < evaluacion:
-            raise serializers.ValidationError(
-                {'fecha_termino': 'La fecha de término no puede ser anterior a la fecha de evaluación de avance.'})
+
+        clave_error = 'fecha_evaluacion_avance'
+        if 'fechas_evaluacion_avance' in attrs:
+            fechas_iso = attrs['fechas_evaluacion_avance']
+            fechas_dt = [date.fromisoformat(f) for f in fechas_iso]
+            attrs['fecha_evaluacion_avance'] = fechas_dt[0] if fechas_dt else None
+            clave_error = 'fechas_evaluacion_avance'
+        elif 'fecha_evaluacion_avance' in attrs:
+            evaluacion = attrs['fecha_evaluacion_avance']
+            attrs['fechas_evaluacion_avance'] = [evaluacion.isoformat()] if evaluacion else []
+            fechas_dt = [evaluacion] if evaluacion else []
+        else:
+            existentes = getattr(inst, 'fechas_evaluacion_avance', None) or []
+            fechas_dt = [date.fromisoformat(f) for f in existentes if f]
+            if not fechas_dt and inst and inst.fecha_evaluacion_avance:
+                fechas_dt = [inst.fecha_evaluacion_avance]
+
+        for evaluacion in fechas_dt:
+            if inicio and evaluacion < inicio:
+                raise serializers.ValidationError(
+                    {clave_error: 'La fecha de evaluación no puede ser anterior a la fecha de inicio.'})
+            if termino and termino < evaluacion:
+                raise serializers.ValidationError(
+                    {'fecha_termino': 'La fecha de término no puede ser anterior a la fecha de evaluación de avance.'})
 
     def _save_nested_flat(self, proyecto, data_map, replace=False):
         """Crea o reemplaza objetos relacionados directamente al proyecto."""

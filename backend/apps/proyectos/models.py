@@ -255,6 +255,9 @@ class ProyectoRSU(models.Model):
         null=True, blank=True, help_text="1.14 Fecha de inicio")
     fecha_evaluacion_avance = models.DateField(
         null=True, blank=True, help_text="1.15 Fecha de evaluación de avance")
+    fechas_evaluacion_avance = models.JSONField(
+        default=list, blank=True,
+        help_text="1.15 Fechas de evaluación/revisión del proyecto (ej: ['2026-05-15', '2026-06-15'])")
     fecha_termino = models.DateField(
         null=True, blank=True, help_text="1.16 Fecha de término")
 

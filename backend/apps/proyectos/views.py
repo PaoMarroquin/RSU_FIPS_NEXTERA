@@ -85,6 +85,7 @@ def _proyecto_qs_base():
         'actividades__acciones', 'cronograma',
         'ejes_subitems__sub_eje',
         'fuentes_financiamiento__partidas',
+        'revisiones__revisor',
     )
 
 
@@ -147,6 +148,10 @@ def _validar_campos_obligatorios(proyecto):
         if _vacio(getattr(proyecto, campo, None)):
             errores[campo] = f'{label} es obligatorio (escriba "n/a" si no aplica).'
     for campo, label in FECHAS_OBLIGATORIAS:
+        if campo == 'fecha_evaluacion_avance':
+            if not proyecto.fecha_evaluacion_avance and not proyecto.fechas_evaluacion_avance:
+                errores[campo] = f'{label} es obligatoria.'
+            continue
         if not getattr(proyecto, campo):
             errores[campo] = f'{label} es obligatoria.'
     if proyecto.fecha_inicio and proyecto.fecha_termino and proyecto.fecha_termino < proyecto.fecha_inicio:

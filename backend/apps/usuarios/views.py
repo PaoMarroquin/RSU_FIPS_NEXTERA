@@ -33,7 +33,7 @@ from django.db.models import Count
 from django.utils import timezone
 from rest_framework import filters, generics, status
 from rest_framework.exceptions import PermissionDenied
-from rest_framework.permissions import AllowAny, IsAdminUser, IsAuthenticated
+from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.throttling import ScopedRateThrottle
 from rest_framework.views import APIView
@@ -519,4 +519,4 @@ class AuditoriaListView(generics.ListAPIView):
         .order_by('-created_at')
     )
     serializer_class = AuditoriaUsuarioSerializer
-    permission_classes = [IsAdminUser]
+    permission_classes = [IsAuthenticated, IsAdministrador]

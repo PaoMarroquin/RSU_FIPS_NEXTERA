@@ -169,3 +169,17 @@ class UsuariosAPITests(APITestCase):
         self.assertEqual(escalamiento.status_code, status.HTTP_403_FORBIDDEN)
         usuario.refresh_from_db()
         self.assertEqual(usuario.rol_id, rol_jefatura.pk)
+
+    def test_administrador_no_staff_puede_ver_auditoria(self):
+        """Administrador por rol (sin is_staff) también debe acceder a /auditoria/."""
+        docente = Usuario.objects.create_user(
+            correo_institucional='doc.audit@unsa.edu.pe', password='x' * 8,
+            nombres='Doc', rol=self.rol_docente)
+        url = reverse('auditoria-list')
+
+        self.client.force_authenticate(user=docente)
+        self.assertEqual(self.client.get(url).status_code, status.HTTP_403_FORBIDDEN)
+
+        self.assertFalse(self.admin.is_staff)
+        self.client.force_authenticate(user=self.admin)
+        self.assertEqual(self.client.get(url).status_code, status.HTTP_200_OK)

@@ -332,11 +332,24 @@ def exportar_informe_finalizacion_pdf(datos, proyecto):
     encuestas = (f'Docentes: {fecha(proyecto.fecha_encuesta_docentes)}<br/>'
                  f'Alumnos: {fecha(proyecto.fecha_encuesta_alumnos)}<br/>'
                  f'Grupo destinatario: {fecha(proyecto.fecha_encuesta_grupo_destinatario)}')
+    from datetime import date as _date
+    fechas_eval = [
+        _date.fromisoformat(f) if isinstance(f, str) else f
+        for f in (proyecto.fechas_evaluacion_avance or [])
+        if f
+    ]
+    if not fechas_eval and proyecto.fecha_evaluacion_avance:
+        fechas_eval = [proyecto.fecha_evaluacion_avance]
+    if len(fechas_eval) > 1:
+        eval_txt = '<br/>'.join(f'{i}.ª revisión: {fecha(f)}' for i, f in enumerate(fechas_eval, 1))
+    else:
+        eval_txt = fecha(fechas_eval[0]) if fechas_eval else '—'
+
     filas = [
         ['1.12', 'Meta', meta_txt],
         ['1.13', 'Indicador', indicador_txt],
         ['1.14', 'Fecha de inicio', fecha(proyecto.fecha_inicio)],
-        ['1.15', 'Fecha de evaluación de avance', fecha(proyecto.fecha_evaluacion_avance)],
+        ['1.15', 'Fecha de evaluación de avance', eval_txt],
         ['1.16', 'Fecha de término', fecha(proyecto.fecha_termino)],
         ['1.17', 'Fecha de aplicación de encuesta de evaluación de intervención', encuestas],
         ['1.18', 'Lugar de ejecución', escape(proyecto.lugar_ejecucion or '—')],
