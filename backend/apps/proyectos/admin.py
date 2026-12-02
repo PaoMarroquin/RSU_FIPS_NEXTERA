@@ -180,7 +180,7 @@ class ProyectoRSUAdmin(admin.ModelAdmin):
                 'linea_estrategica', 'objetivo_institucional', 'ods',
                 'objetivos_regionales', 'objetivos_nacionales',
                 'tipo_actividad', 'tipo_actividad_otro',
-                'fecha_inicio', 'fecha_evaluacion_avance', 'fecha_termino',
+                'fecha_inicio', 'fecha_evaluacion_avance', 'fechas_evaluacion_avance', 'fecha_termino',
                 'fecha_encuesta_docentes', 'fecha_encuesta_alumnos', 'fecha_encuesta_grupo_destinatario',
                 'periodo', 'docente_responsable', 'anio_carrera', 'es_tesis_quinto_anio',
             ),

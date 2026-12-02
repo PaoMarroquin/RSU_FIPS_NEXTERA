@@ -327,6 +327,11 @@ def datos_generales(proyecto):
         'anio_carrera': proyecto.get_anio_carrera_display() if proyecto.anio_carrera else None,
         'es_tesis_quinto_anio': proyecto.es_tesis_quinto_anio,
         'fecha_evaluacion_avance': _iso(proyecto.fecha_evaluacion_avance),
+        'fechas_evaluacion_avance': (
+            list(proyecto.fechas_evaluacion_avance)
+            if proyecto.fechas_evaluacion_avance
+            else ([_iso(proyecto.fecha_evaluacion_avance)] if proyecto.fecha_evaluacion_avance else [])
+        ),
         'fecha_encuesta_docentes': _iso(proyecto.fecha_encuesta_docentes),
         'fecha_encuesta_alumnos': _iso(proyecto.fecha_encuesta_alumnos),
         'fecha_encuesta_grupo_destinatario': _iso(proyecto.fecha_encuesta_grupo_destinatario),
