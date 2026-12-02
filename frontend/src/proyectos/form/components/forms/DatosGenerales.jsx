@@ -728,30 +728,85 @@ export default function DatosGenerales({
 
           <div className="flex flex-col gap-1">
             <label className="text-xs font-semibold text-slate-600">
-              Fecha de Evaluación de Avance
+              Fechas de Evaluación de Avance (revisiones)
             </label>
-            <input
-              type="date"
-              className={`h-10 w-full rounded-md border bg-white px-3 py-2 text-sm text-slate-700 outline-none transition-all ${
-                data.fechaEvaluacion &&
-                ((data.fechaInicio && data.fechaEvaluacion < data.fechaInicio) ||
-                  (data.fechaTermino && data.fechaEvaluacion > data.fechaTermino))
-                  ? 'border-red-300 focus:ring-2 focus:ring-red-100 focus:border-red-500'
-                  : 'border-slate-300 focus:ring-2 focus:ring-[#b1122b]/10 focus:border-[#b1122b]'
-              }`}
-              name="fechaEvaluacion"
-              value={data.fechaEvaluacion || ''}
-              min={data.fechaInicio || undefined}
-              max={data.fechaTermino || undefined}
-              onChange={handleChange}
-            />
-            {data.fechaEvaluacion &&
-              ((data.fechaInicio && data.fechaEvaluacion < data.fechaInicio) ||
-                (data.fechaTermino && data.fechaEvaluacion > data.fechaTermino)) && (
-                <span className="text-[10px] text-red-600 block mt-0.5 font-medium">
-                  Debe estar entre la fecha de inicio y término
-                </span>
-              )}
+            {(Array.isArray(data.fechasEvaluacion) && data.fechasEvaluacion.length > 0
+              ? data.fechasEvaluacion
+              : ['']
+            ).map((fecha, idx, lista) => {
+              const fueraRango =
+                fecha &&
+                ((data.fechaInicio && fecha < data.fechaInicio) ||
+                  (data.fechaTermino && fecha > data.fechaTermino));
+              const previa = lista.slice(0, idx).filter(Boolean).pop();
+              const desordenada = fecha && previa && fecha <= previa;
+              const hayError = fueraRango || desordenada;
+              const cambiar = (valor) => {
+                const nueva = [...lista];
+                nueva[idx] = valor;
+                updateData('fechasEvaluacion', nueva);
+                updateData('fechaEvaluacion', nueva.find(Boolean) || '');
+              };
+              return (
+                <div key={idx} className="mb-1">
+                  <div className="flex items-center gap-2">
+                    <span className="w-14 shrink-0 text-[11px] text-slate-500">
+                      {idx + 1}.ª rev.
+                    </span>
+                    <input
+                      type="date"
+                      className={`h-10 w-full rounded-md border bg-white px-3 py-2 text-sm text-slate-700 outline-none transition-all ${
+                        hayError
+                          ? 'border-red-300 focus:ring-2 focus:ring-red-100 focus:border-red-500'
+                          : 'border-slate-300 focus:ring-2 focus:ring-[#b1122b]/10 focus:border-[#b1122b]'
+                      }`}
+                      value={fecha || ''}
+                      min={previa || data.fechaInicio || undefined}
+                      max={data.fechaTermino || undefined}
+                      onChange={(e) => cambiar(e.target.value)}
+                    />
+                    {lista.length > 1 && (
+                      <button
+                        type="button"
+                        aria-label="Quitar fecha"
+                        onClick={() => {
+                          const nueva = lista.filter((_, k) => k !== idx);
+                          updateData('fechasEvaluacion', nueva);
+                          updateData('fechaEvaluacion', nueva.find(Boolean) || '');
+                        }}
+                        className="h-10 px-2 text-slate-400 hover:text-red-600"
+                      >
+                        ✕
+                      </button>
+                    )}
+                  </div>
+                  {fueraRango && (
+                    <span className="text-[10px] text-red-600 block mt-0.5 font-medium">
+                      Debe estar entre la fecha de inicio y término
+                    </span>
+                  )}
+                  {!fueraRango && desordenada && (
+                    <span className="text-[10px] text-red-600 block mt-0.5 font-medium">
+                      Debe ser posterior a la revisión anterior (sin repetir)
+                    </span>
+                  )}
+                </div>
+              );
+            })}
+            <button
+              type="button"
+              onClick={() =>
+                updateData('fechasEvaluacion', [
+                  ...(Array.isArray(data.fechasEvaluacion) && data.fechasEvaluacion.length > 0
+                    ? data.fechasEvaluacion
+                    : ['']),
+                  '',
+                ])
+              }
+              className="self-start text-xs font-medium text-[#b1122b] hover:underline"
+            >
+              + Agregar otra revisión
+            </button>
           </div>
 
           <div className="flex flex-col gap-1">

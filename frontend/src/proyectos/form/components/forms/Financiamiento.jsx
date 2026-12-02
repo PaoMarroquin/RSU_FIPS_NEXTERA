@@ -42,6 +42,34 @@ export default function Financiamiento({
   const [errorDocumento, setErrorDocumento] = useState("");
   const [subiendoLocales, setSubiendoLocales] = useState(false);
 
+  // Incorpora los ids que el hook asigna tras guardar (evita duplicar al reintentar).
+  useEffect(() => {
+    const guardadas = Array.isArray(data?.fuentes_financiamiento)
+      ? data.fuentes_financiamiento
+      : [];
+    if (guardadas.length === 0) return;
+    setListaFuentes((prev) => {
+      let cambio = false;
+      const nuevo = prev.map((f, i) => {
+        const g = guardadas[i];
+        if (!g) return f;
+        const fuenteId = f.id || g.id || null;
+        const partidas = (f.partidas || []).map((pt, j) => {
+          const gid = g.partidas?.[j]?.id;
+          if (!pt.id && gid) {
+            cambio = true;
+            return { ...pt, id: gid };
+          }
+          return pt;
+        });
+        if (fuenteId !== f.id) cambio = true;
+        return { ...f, id: fuenteId, partidas };
+      });
+      return cambio ? nuevo : prev;
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [data?.fuentes_financiamiento]);
+
   useEffect(() => {
     updateData("fuentes_financiamiento", listaFuentes);
     // eslint-disable-next-line react-hooks/exhaustive-deps

@@ -104,6 +104,12 @@ export default function ModalUsuarioForm({ usuario, onClose, onSaved }) {
     if (!validateForm()) return;
     setLoading(true);
 
+    if (!data.rol) {
+      setErrorMessage("El rol es obligatorio. Seleccione un rol.");
+      setLoading(false);
+      return;
+    }
+
     try {
       if (isEditing) {
         // Payload exacto de tu archivo EditarUsuarios.jsx
@@ -111,7 +117,7 @@ export default function ModalUsuarioForm({ usuario, onClose, onSaved }) {
           nombres: data.nombres,
           apellidos: data.apellidos,
           celular: data.celular || null,
-          rol: data.rol ? parseInt(data.rol) : null, //mandar rol nuevo
+          rol: parseInt(data.rol, 10),
           facultad: data.facultad ? parseInt(data.facultad) : null,
           escuela: data.escuela ? parseInt(data.escuela) : null,
           departamento: data.departamento ? parseInt(data.departamento) : null,
@@ -123,7 +129,6 @@ export default function ModalUsuarioForm({ usuario, onClose, onSaved }) {
           nombres: data.nombres,
           apellidos: data.apellidos || "",
           correo_institucional: data.correo_institucional,
-          password: data.password,
           celular: data.celular || null,
           rol: data.rol ? parseInt(data.rol) : null,
           facultad: data.facultad ? parseInt(data.facultad) : null,
@@ -237,15 +242,17 @@ export default function ModalUsuarioForm({ usuario, onClose, onSaved }) {
               </div>
 
               <div className="pt-4 border-t border-slate-100 grid grid-cols-1 md:grid-cols-2 gap-6">
-                <PaginatedSelect
-                  label="Rol del Usuario"
-                  name="rol"
-                  value={data.rol}
-                  selectedName={data.rol_nombre}
-                  onChange={(e, nombre) => { handleChange(e); updateData("rol_nombre", nombre); }}
-                  fetchFn={fetchRoles}
-                  placeholder="Seleccione un rol"
-                />
+                {(
+                  <PaginatedSelect
+                    label="Rol del Usuario *"
+                    name="rol"
+                    value={data.rol}
+                    selectedName={data.rol_nombre}
+                    onChange={(e, nombre) => { handleChange(e); updateData("rol_nombre", nombre); }}
+                    fetchFn={fetchRoles}
+                    placeholder="Seleccione un rol"
+                  />
+                )}
 
                 <PaginatedSelect
                   label="Facultad"

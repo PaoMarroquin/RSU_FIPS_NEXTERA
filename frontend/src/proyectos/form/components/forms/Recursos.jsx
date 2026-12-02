@@ -1,6 +1,6 @@
 import React from "react";
 
-export default function Recursos({ data, updateData }) {
+export default function Recursos({ data, updateData, mostrarErrores = false }) {
   const recursos = data.recursos || {
     rec_hum_docentes: 0,
     rec_hum_administrativos: 0,
@@ -43,12 +43,12 @@ export default function Recursos({ data, updateData }) {
         </div>
       </div>
 
-      {(tieneNegativos || totalHum === 0) && (
+      {(tieneNegativos || (mostrarErrores && totalHum === 0)) && (
         <div className="p-3 bg-red-50 border border-red-200 rounded-lg text-xs text-red-700 animate-in fade-in slide-in-from-top-2">
           <p>Correcciones requeridas para marcar este paso como completado:</p>
           <ul className="list-disc list-inside ml-1 mt-0.5 opacity-90">
             {tieneNegativos && <li>No se permiten valores negativos en el conteo de personas.</li>}
-            {totalHum === 0 && <li>Debe registrar al menos un (1) miembro en los Recursos Humanos del proyecto.</li>}
+            {mostrarErrores && totalHum === 0 && <li>Debe registrar al menos un (1) miembro en los Recursos Humanos del proyecto.</li>}
           </ul>
         </div>
       )}

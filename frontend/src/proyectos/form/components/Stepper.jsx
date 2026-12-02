@@ -6,7 +6,7 @@ const CheckIcon = () => (
   </svg>
 );
 
-export default function Stepper({ currentStep, pasosCompletados = [], goToStep }) {
+export default function Stepper({ currentStep, pasosCompletados = [], pasosObservados = [], goToStep }) {
   const steps = [
     { id: 1, roman: 'I', label: 'Datos Generales' },
     { id: 2, roman: 'II', label: 'Fundamentación' },
@@ -25,7 +25,8 @@ export default function Stepper({ currentStep, pasosCompletados = [], goToStep }
         {steps.map((step, index) => {
           const isCurrent = currentStep === step.id;
           const isCompleted = pasosCompletados.includes(step.id);
-          const isClickable = true; 
+          const isClickable = true;
+          const isObservado = pasosObservados.includes(step.id);
 
           return (
             <React.Fragment key={step.id}>
@@ -45,6 +46,14 @@ export default function Stepper({ currentStep, pasosCompletados = [], goToStep }
                     }`}
                 >
                   {(isCompleted && !isCurrent) ? <CheckIcon /> : step.roman}
+                  {isObservado && (
+                    <span
+                      title="Paso observado por el Departamento"
+                      className="absolute -top-1 right-5 flex h-4 w-4 items-center justify-center rounded-full bg-amber-500 text-[10px] font-bold text-white"
+                    >
+                      !
+                    </span>
+                  )}
                 </div>
                 
                 {/* Texto */}

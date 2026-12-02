@@ -29,10 +29,19 @@ export default function EditarProyecto() {
           ? [...observaciones].sort((a, b) => new Date(b.created_at) - new Date(a.created_at))[0]
           : null;
 
+        // El backend ya entrega `ultima_observacion` (con observaciones_secciones).
+        const obsBackend = data.ultima_observacion || null;
+
         const frontendDraft = {
           id: data.id,
           estado: data.estado || '',
-          ultima_observacion: ultimaObservacion ? {
+          ultima_observacion: obsBackend ? {
+            comentario: obsBackend.comentario_tecnico || '',
+            revisor: obsBackend.revisor_nombre || '',
+            fecha: obsBackend.created_at || '',
+            secciones: obsBackend.observaciones_secciones || {},
+          } : ultimaObservacion ? {
+            secciones: ultimaObservacion.observaciones_secciones || {},
             comentario: ultimaObservacion.comentario_tecnico || '',
             revisor: ultimaObservacion.revisor_nombre || '',
             fecha: ultimaObservacion.created_at || '',
@@ -83,6 +92,15 @@ export default function EditarProyecto() {
           })) : [],
           fechaInicio: data.fecha_inicio || '',
           fechaEvaluacion: data.fecha_evaluacion_avance || '',
+          fechasEvaluacion: (() => {
+            const lista = Array.isArray(data.fechas_evaluacion_avance)
+              ? data.fechas_evaluacion_avance
+                  .map((f) => (typeof f === 'object' && f ? f.fecha : f))
+                  .filter(Boolean)
+              : [];
+            if (lista.length > 0) return lista;
+            return [data.fecha_evaluacion_avance || ''];
+          })(),
           fechaTermino: data.fecha_termino || '',
           encuestaDocentes: data.fecha_encuesta_docentes || '',
           encuestaEstudiantes: data.fecha_encuesta_alumnos || '',
