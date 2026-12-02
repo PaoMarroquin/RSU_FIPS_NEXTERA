@@ -1355,6 +1355,86 @@ class RevisionPlanificacionAPITests(_BaseFlujoTestCase):
         }, format='json')
         self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
 
+    def test_ultima_observacion_expuesta_en_listado_y_detalle(self):
+        """ProyectoRSUSerializer expone ultima_observacion con observaciones_secciones."""
+        proyecto = self.crear_proyecto('en_revision')
+        self.client.force_authenticate(user=self.depto)
+        self.client.post(reverse('proyecto-observar', args=[proyecto.pk]), {
+            'comentario_tecnico': 'Revisar presupuesto y objetivos.',
+            'observaciones_secciones': {
+                'objetivos': 'Definir verbo medible.',
+                'financiamiento': 'Ajustar monto.',
+            },
+        }, format='json')
+
+        self.client.force_authenticate(user=self.docente)
+        detalle = self.client.get(reverse('proyecto-detail', args=[proyecto.pk]))
+        self.assertEqual(detalle.status_code, status.HTTP_200_OK)
+        obs = detalle.data['ultima_observacion']
+        self.assertIsNotNone(obs)
+        self.assertEqual(obs['comentario_tecnico'], 'Revisar presupuesto y objetivos.')
+        self.assertEqual(obs['observaciones_secciones'], {
+            'objetivos': 'Definir verbo medible.',
+            'financiamiento': 'Ajustar monto.',
+        })
+
+        listado = self.client.get(reverse('proyecto-list'))
+        self.assertEqual(listado.status_code, status.HTTP_200_OK)
+        item = next(p for p in listado.data['results'] if p['id'] == proyecto.pk)
+        self.assertEqual(item['ultima_observacion']['observaciones_secciones'], obs['observaciones_secciones'])
+
+    def test_multiples_fechas_evaluacion_avance_validacion_envio_y_pdf(self):
+        """Soporta 1ra, 2da, 3ra fecha de revisión manteniendo fecha_evaluacion_avance sincronizada."""
+        from apps.proyectos.exports_finalizacion import exportar_informe_finalizacion_pdf
+        from apps.proyectos.services_finalizacion import informe_finalizacion
+
+        self.client.force_authenticate(user=self.docente)
+        proyecto = self.crear_proyecto('borrador')
+        completar_para_revision(proyecto, self.ods)
+        proyecto.fecha_evaluacion_avance = None
+        proyecto.save(update_fields=['fecha_evaluacion_avance'])
+
+        url_detalle = reverse('proyecto-detail', args=[proyecto.pk])
+
+        # Rechaza fecha fuera de rango o desordenada
+        fuera_rango = self.client.patch(url_detalle, {
+            'fecha_inicio': '2026-09-01',
+            'fecha_termino': '2026-12-20',
+            'fechas_evaluacion_avance': ['2026-10-01', '2027-01-10'],
+        }, format='json')
+        self.assertEqual(fuera_rango.status_code, status.HTTP_400_BAD_REQUEST)
+
+        desordenada = self.client.patch(url_detalle, {
+            'fecha_inicio': '2026-09-01',
+            'fecha_termino': '2026-12-20',
+            'fechas_evaluacion_avance': ['2026-11-15', '2026-10-01'],
+        }, format='json')
+        self.assertEqual(desordenada.status_code, status.HTTP_400_BAD_REQUEST)
+
+        # Guarda 3 fechas válidas en orden cronológico
+        ok = self.client.patch(url_detalle, {
+            'fecha_inicio': '2026-09-01',
+            'fecha_termino': '2026-12-20',
+            'fechas_evaluacion_avance': ['2026-10-01', '2026-11-01', '2026-12-01'],
+        }, format='json')
+        self.assertEqual(ok.status_code, status.HTTP_200_OK)
+        self.assertEqual(ok.data['fechas_evaluacion_avance'], ['2026-10-01', '2026-11-01', '2026-12-01'])
+        self.assertEqual(ok.data['fecha_evaluacion_avance'], '2026-10-01')
+
+        # Envío a revisión válido usando fechas_evaluacion_avance
+        envio = self.client.post(reverse('proyecto-revisar', args=[proyecto.pk]))
+        self.assertEqual(envio.status_code, status.HTTP_200_OK)
+
+        # PDF de finalización debe generarse sin error incluyendo las 3 revisiones
+        proyecto.refresh_from_db()
+        datos = informe_finalizacion(proyecto)
+        self.assertEqual(
+            datos['datos_generales']['fechas_evaluacion_avance'],
+            ['2026-10-01', '2026-11-01', '2026-12-01'],
+        )
+        pdf_bytes = exportar_informe_finalizacion_pdf(datos, proyecto).getvalue()
+        self.assertTrue(pdf_bytes.startswith(b'%PDF'))
+
 
 # ──────────────────────────────────────────────────────────────────────────────
 # Formulación: valores no negativos, docentes por nombre, sin edición en ejecución
