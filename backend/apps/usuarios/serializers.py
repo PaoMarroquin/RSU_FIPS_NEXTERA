@@ -82,6 +82,15 @@ class UsuarioCreateSerializer(serializers.ModelSerializer):
     # desde Excel), la contraseña inicial es el correo institucional y cada
     # usuario la cambia luego desde Configuración.
     password = serializers.CharField(write_only=True, min_length=8, required=False, allow_blank=True)
+    rol = serializers.PrimaryKeyRelatedField(
+        queryset=Rol.objects.filter(activo=True),
+        required=True,
+        allow_null=False,
+        error_messages={
+            'required': 'El rol es obligatorio.',
+            'null': 'Debe asignar un rol válido al usuario.',
+        },
+    )
 
     class Meta:
         model = Usuario
@@ -105,11 +114,20 @@ class UsuarioCreateSerializer(serializers.ModelSerializer):
 
 
 class UsuarioEditSerializer(serializers.ModelSerializer):
+    rol = serializers.PrimaryKeyRelatedField(
+        queryset=Rol.objects.filter(activo=True),
+        required=False,
+        allow_null=False,
+        error_messages={
+            'null': 'Debe asignar un rol válido al usuario.',
+        },
+    )
+
     class Meta:
         model = Usuario
         fields = [
             'id', 'nombres', 'apellidos', 'celular',
-            'facultad', 'escuela', 'departamento', 'estado',
+            'rol', 'facultad', 'escuela', 'departamento', 'estado',
         ]
 
     def validate(self, attrs):
@@ -133,6 +151,17 @@ class UsuarioListSerializer(serializers.ModelSerializer):
             'id', 'nombres', 'apellidos', 'correo_institucional',
             'celular', 'rol_nombre', 'facultad_nombre', 'estado',
             'firma_digital', 'debe_cambiar_password', 'created_at',
+        ]
+
+
+class UsuarioDetailSerializer(UsuarioListSerializer):
+    """Detalle de un usuario: trae los ids que el formulario de edicion precarga (BUG-020)."""
+    escuela_nombre = serializers.CharField(source='escuela.nombre', read_only=True, default=None)
+    departamento_nombre = serializers.CharField(source='departamento.nombre', read_only=True, default=None)
+
+    class Meta(UsuarioListSerializer.Meta):
+        fields = UsuarioListSerializer.Meta.fields + [
+            'rol', 'facultad', 'escuela', 'escuela_nombre', 'departamento', 'departamento_nombre',
         ]
 
 

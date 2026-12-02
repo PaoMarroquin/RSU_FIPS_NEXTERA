@@ -4,6 +4,8 @@ import api from "../../../shared/api/axiosConfig";
 import { usuarioApi } from "../../../shared/api/usuario/usuarioApi";
 import PaginatedSelect from "../../../shared/components/forms/PaginatedSelect";
 
+const allowPassword = import.meta.env.VITE_ALLOW_PASSWORD_LOGIN?.toLowerCase() === 'true'; //predeterminado falso
+
 export default function ModalUsuarioForm({ usuario, onClose, onSaved }) {
   const isEditing = !!usuario;
   const [loading, setLoading] = useState(false);
@@ -60,6 +62,33 @@ export default function ModalUsuarioForm({ usuario, onClose, onSaved }) {
     }
   }, [isEditing, usuario]);
 
+  const validateForm = () => {
+    const requiredFields = [
+      { field: "nombres", label: "Nombres" },
+      { field: "apellidos", label: "Apellidos" },
+      { field: "correo_institucional", label: "Correo institucional" },
+      { field: "rol", label: "Rol" },
+      { field: "facultad", label: "Facultad" },
+      { field: "escuela", label: "Escuela profesional" },
+      { field: "departamento", label: "Departamento académico" }
+    ];
+
+    if (!isEditing && allowPassword) {
+      requiredFields.push({ field: "password", label: "Contraseña" });
+    }
+
+    for (const item of requiredFields) {
+      const value = data[item.field];
+
+      if (value === null || value === undefined || String(value).trim() === "") {
+        setErrorMessage(`El campo "${item.label}" es obligatorio.`);
+        return false;
+      }
+    }
+
+    return true;
+  };
+
   const handleChange = (e) => {
     const { name, value } = e.target;
     setData((prev) => ({ ...prev, [name]: value }));
@@ -71,8 +100,9 @@ export default function ModalUsuarioForm({ usuario, onClose, onSaved }) {
 
   const handleSubmit = async (e) => {
     e.preventDefault();
-    setLoading(true);
     setErrorMessage("");
+    if (!validateForm()) return;
+    setLoading(true);
 
     if (!data.rol) {
       setErrorMessage("El rol es obligatorio. Seleccione un rol.");
@@ -187,6 +217,13 @@ export default function ModalUsuarioForm({ usuario, onClose, onSaved }) {
                   <input type="email" name="correo_institucional" required={!isEditing} disabled={isEditing} value={data.correo_institucional} onChange={handleChange}
                     className={`h-10 px-3 rounded-lg border border-slate-300 text-sm outline-none ${isEditing ? 'bg-slate-100 text-slate-400 cursor-not-allowed' : 'focus:ring-2 focus:ring-[#7B1E3A]/20 focus:border-[#7B1E3A]'}`} />
                 </div>
+
+                {!isEditing && allowPassword && (
+                  <div className="flex flex-col gap-2">
+                    <label className="text-xs font-semibold text-slate-600 uppercase tracking-wider">Contraseña *</label>
+                    <input type="password" name="password" required minLength={8} value={data.password} onChange={handleChange} className="h-10 px-3 rounded-lg border border-slate-300 text-sm outline-none focus:ring-2 focus:ring-[#7B1E3A]/20 focus:border-[#7B1E3A]" />
+                  </div>
+                )}
 
                 <div className="flex flex-col gap-2">
                   <label className="text-xs font-semibold text-slate-600 uppercase tracking-wider">Celular</label>

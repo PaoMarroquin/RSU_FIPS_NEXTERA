@@ -65,6 +65,7 @@ from .serializers import (
     UsuarioCreateSerializer,
     UsuarioEditSerializer,
     UsuarioListSerializer,
+    UsuarioDetailSerializer,
 )
 
 try:
@@ -90,6 +91,14 @@ def _create_session(usuario, refresh, request):
         token=str(refresh),
         expira_en=expira_en,
         ip_address=_get_client_ip(request),
+    )
+
+
+def _es_administrador(user):
+    return bool(
+        user and user.is_authenticated and (
+            user.is_staff or (user.rol and user.rol.nombre == Rol.ADMINISTRADOR)
+        )
     )
 
 
@@ -310,7 +319,7 @@ class UsuarioRetrieveUpdateDestroyView(generics.RetrieveUpdateDestroyAPIView):
     def get_serializer_class(self):
         if self.request.method in ('PUT', 'PATCH'):
             return UsuarioEditSerializer
-        return UsuarioListSerializer
+        return UsuarioDetailSerializer
 
     def get_permissions(self):
         # La gestión de usuarios (alta, edición, baja) es exclusiva del
@@ -322,20 +331,45 @@ class UsuarioRetrieveUpdateDestroyView(generics.RetrieveUpdateDestroyAPIView):
         return [IsAuthenticated()]
 
     def perform_update(self, serializer):
+        rol_anterior = serializer.instance.rol
+        if not _es_administrador(self.request.user) and (
+            'rol' in serializer.validated_data or 'estado' in serializer.validated_data
+        ):
+            raise PermissionDenied('Solo el Administrador puede modificar el rol o estado de un usuario.')
+
         usuario = serializer.save()
-        if usuario.estado == 'inactivo':
-            accion = 'DESACTIVAR'
-        elif usuario.estado == 'activo':
-            accion = 'ACTIVAR'
-        else:
-            accion = 'EDITAR'
-        _registrar_auditoria(
-            ejecutado_por=self.request.user,
-            usuario_afectado=usuario,
-            accion=accion,
-            detalle=f'Usuario editado: {usuario.correo_institucional}',
-            request=self.request,
-        )
+
+        cambio_rol = 'rol' in serializer.validated_data and rol_anterior != usuario.rol
+        if cambio_rol:
+            HistorialRolUsuario.objects.create(
+                usuario=usuario,
+                cambiado_por=self.request.user,
+                rol_anterior=rol_anterior,
+                rol_nuevo=usuario.rol,
+                motivo='Cambio desde edición de usuario',
+            )
+            _registrar_auditoria(
+                ejecutado_por=self.request.user,
+                usuario_afectado=usuario,
+                accion='CAMBIAR_ROL',
+                detalle=f'Rol: {rol_anterior} → {usuario.rol}.',
+                request=self.request,
+            )
+
+        if not cambio_rol or any(campo != 'rol' for campo in serializer.validated_data):
+            if 'estado' in serializer.validated_data and usuario.estado == 'inactivo':
+                accion = 'DESACTIVAR'
+            elif 'estado' in serializer.validated_data and usuario.estado == 'activo':
+                accion = 'ACTIVAR'
+            else:
+                accion = 'EDITAR'
+            _registrar_auditoria(
+                ejecutado_por=self.request.user,
+                usuario_afectado=usuario,
+                accion=accion,
+                detalle=f'Usuario editado: {usuario.correo_institucional}',
+                request=self.request,
+            )
 
 
 class MiPerfilView(generics.RetrieveUpdateAPIView):
@@ -389,7 +423,7 @@ class EstadisticasUsuariosView(APIView):
 
 
 class AsignarRolView(APIView):
-    permission_classes = [IsAdminUser]
+    permission_classes = [IsAuthenticated, IsAdministrador]
 
     def post(self, request, pk):
         try:

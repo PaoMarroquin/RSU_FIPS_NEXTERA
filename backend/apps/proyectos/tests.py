@@ -802,6 +802,76 @@ class PresupuestoAPITests(BaseProyectoTestCase):
         por_fuente = {f['fuente']: f['presupuestado'] for f in response.data['desglose_por_fuente']}
         self.assertEqual(por_fuente, {'Recursos Propios UNSA': 20.0, 'Sin especificar': 5.0})
 
+    def test_reintento_financiamiento_y_partida_no_duplica(self):
+        """INC-003: reintentar la creación de fuente y partida idénticas no debe triplicar el presupuesto."""
+        self.client.force_authenticate(user=self.docente)
+        url_fuente = reverse('financiamiento-list', args=[self.proyecto_borrador.id])
+        url_partida = reverse('presupuesto-list', args=[self.proyecto_borrador.id])
+
+        fuente_ids = []
+        for _ in range(3):
+            r_fuente = self.client.post(url_fuente, {
+                'fuente': 'recursos_propios_unsa',
+                'monto': '400.00',
+                'descripcion': '',
+            }, format='json')
+            self.assertIn(r_fuente.status_code, (status.HTTP_200_OK, status.HTTP_201_CREATED))
+            fuente_id = r_fuente.data['id']
+            fuente_ids.append(fuente_id)
+
+            r_partida = self.client.post(url_partida, {
+                'categoria': 'otros',
+                'tipo_recurso': 'material',
+                'descripcion': 'aiches',
+                'unidad': 'Unidad',
+                'cantidad': 1,
+                'costo_unitario': '400.00',
+                'fuente': fuente_id,
+                'orden': 1,
+            }, format='json')
+            self.assertIn(r_partida.status_code, (status.HTTP_200_OK, status.HTTP_201_CREATED))
+
+        self.assertEqual(len(set(fuente_ids)), 1)
+        self.assertEqual(FuenteFinanciamiento.objects.filter(proyecto=self.proyecto_borrador).count(), 1)
+        partidas = PartidaPresupuestaria.objects.filter(proyecto=self.proyecto_borrador)
+        self.assertEqual(partidas.count(), 1)
+        self.assertEqual(partidas.first().monto_presupuestado, Decimal('400.00'))
+
+    def test_comando_limpiar_partidas_duplicadas(self):
+        """INC-003: el comando debe detectar y limpiar partidas y fuentes duplicadas ya guardadas."""
+        from django.core.management import call_command
+
+        f1 = FuenteFinanciamiento.objects.create(
+            proyecto=self.proyecto_borrador, fuente='recursos_propios_unsa', monto=Decimal('400.00'))
+        f2 = FuenteFinanciamiento.objects.create(
+            proyecto=self.proyecto_borrador, fuente='recursos_propios_unsa', monto=Decimal('400.00'))
+        f3 = FuenteFinanciamiento.objects.create(
+            proyecto=self.proyecto_borrador, fuente='recursos_propios_unsa', monto=Decimal('400.00'))
+
+        PartidaPresupuestaria.objects.create(
+            proyecto=self.proyecto_borrador, categoria='otros', tipo_recurso='material',
+            descripcion='aiches', unidad='Unidad', cantidad=1, costo_unitario=Decimal('400.00'),
+            monto_ejecutado=Decimal('0.00'), fuente=f1, orden=1)
+        PartidaPresupuestaria.objects.create(
+            proyecto=self.proyecto_borrador, categoria='otros', tipo_recurso='material',
+            descripcion='aiches', unidad='Unidad', cantidad=1, costo_unitario=Decimal('400.00'),
+            monto_ejecutado=Decimal('400.00'), fuente=f2, orden=1)
+        PartidaPresupuestaria.objects.create(
+            proyecto=self.proyecto_borrador, categoria='otros', tipo_recurso='material',
+            descripcion='aiches', unidad='Unidad', cantidad=1, costo_unitario=Decimal('400.00'),
+            monto_ejecutado=Decimal('0.00'), fuente=f3, orden=1)
+
+        # Dry-run no elimina nada
+        call_command('limpiar_partidas_duplicadas')
+        self.assertEqual(PartidaPresupuestaria.objects.filter(proyecto=self.proyecto_borrador).count(), 3)
+
+        # --apply conserva la partida con monto_ejecutado > 0 y elimina duplicados + fuentes huérfanas
+        call_command('limpiar_partidas_duplicadas', '--apply')
+        partidas = PartidaPresupuestaria.objects.filter(proyecto=self.proyecto_borrador)
+        self.assertEqual(partidas.count(), 1)
+        self.assertEqual(partidas.first().monto_ejecutado, Decimal('400.00'))
+        self.assertEqual(FuenteFinanciamiento.objects.filter(proyecto=self.proyecto_borrador).count(), 1)
+
 
 class MetasIndicadoresAPITests(BaseProyectoTestCase):
 
